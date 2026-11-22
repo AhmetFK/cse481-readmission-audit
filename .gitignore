@@ -221,3 +221,16 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# ===== Project-specific =====
+
+# Dataset: not committed, see README for download instructions (UCI id 296)
+data/
+
+# OS / editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Word / Office temp files (report drafts)
+~$*
