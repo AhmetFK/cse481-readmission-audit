@@ -174,6 +174,8 @@ Eşik duyarlılığı (AA − Caucasian recall farkı): %10'da −0,004, %20'de 
 
 **4. haftaya kalanlar:** bootstrap %95 güven aralıkları (Ahmet), kesişimsel görünüm race × gender ve race × age (Buse), küçük hücreleri birleştirme kararı.
 
+**Taslak model card:** `docs/model_card.md` (İngilizce, Mitchell et al. 2019 başlıkları). Adım 1–3 sayılarını içeriyor; sonraki haftaların işleri **TODO** olarak işaretli. Her adımdan sonra güncellenecek.
+
 ---
 
 ## Proposal uyum kontrolü (28 Kasım 2026)
