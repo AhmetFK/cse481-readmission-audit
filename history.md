@@ -17,6 +17,7 @@ python -m src.fairness   # adım 3: kaydedilen test tahminleri üzerinde grup me
 ```
 `notebooks/03_fairness.ipynb`: adım 3 tabloları ve figürleri (önce `src.model` çalışmış olmalı; notebook 02 de aynı dosyayı üretir).
 Notebook'lar: `notebooks/01_data_split.ipynb` (adım 1: her filtreden sonra kalan satır/hasta, hasta başına yatış, split ve sızıntı kontrolü, grup boyutları), `notebooks/02_baseline_model.ipynb` (adım 2 çıktıları ve grafikleri).
+- `notebooks/progress_check.ipynb`: progress check teslimi (29 Kasım). Adım 1–3'ü ham veriden baştan çalıştırır (baseline, ilk fairness sonuçları), model card taslağını `docs/model_card.md`'den gösterir, açık sorunları ve planı listeler. Yeni hesap yok, yalnızca `src` fonksiyonlarını çağırır. En üstteki "Open in Colab" bağlantısı `main` dalındaki dosyayı açar.
 - Her notebook'un ilk kod hücresi **kurulum hücresi**dir. Yerelde (Jupyter `notebooks/` içinde açılır) yalnızca `src`'yi import edilebilir yapar. Colab'da public repoyu `main` dalından klonlar, `requirements.txt`'yi kurar ve `notebooks/` klasörüne geçer. Böylece `..` ve `../figures` gibi göreli yollar iki ortamda da aynı çalışır. Yeni notebook'lar aynı hücreyle başlamalı.
 - Colab `main`'i klonladığı için bir dalda henüz merge edilmemiş değişiklikler Colab'da görünmez.
 
