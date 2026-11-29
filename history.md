@@ -14,7 +14,10 @@ pip install -r requirements.txt
 python -m src.split      # adım 1: yükle, temizle, böl ve her adımdaki sayıları yazdır
 python -m src.model      # adım 2: modeli eğit, eşiği val'de seç, test'i bir kez skorla
 ```
-Notebook: `notebooks/02_baseline_model.ipynb` (adım 2 çıktıları ve grafikleri).
+Notebook'lar: `notebooks/01_data_split.ipynb` (adım 1: her filtreden sonra kalan satır/hasta, hasta başına yatış, split ve sızıntı kontrolü, grup boyutları), `notebooks/02_baseline_model.ipynb` (adım 2 çıktıları ve grafikleri).
+- Her notebook'un ilk kod hücresi **kurulum hücresi**dir. Yerelde (Jupyter `notebooks/` içinde açılır) yalnızca `src`'yi import edilebilir yapar. Colab'da public repoyu `main` dalından klonlar, `requirements.txt`'yi kurar ve `notebooks/` klasörüne geçer. Böylece `..` ve `../figures` gibi göreli yollar iki ortamda da aynı çalışır. Yeni notebook'lar aynı hücreyle başlamalı.
+- Colab `main`'i klonladığı için bir dalda henüz merge edilmemiş değişiklikler Colab'da görünmez.
+
 Veri (`data/diabetic_data.csv`) yoksa `data.load_raw()` UCI'den otomatik indirir. `data/` git'e girmez.
 
 ---
