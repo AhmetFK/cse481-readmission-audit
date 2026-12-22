@@ -20,7 +20,7 @@ from fairlearn.metrics import (MetricFrame, count, demographic_parity_difference
 from sklearn.calibration import calibration_curve
 from sklearn.metrics import precision_score
 
-from src.model import PRED_FILE
+from src.model import PRED_FILE, VAL_PRED_FILE
 
 ATTRS = ["race", "gender", "age_band"]
 FLAGS = {"top 10%": "flag_10", "top 20%": "flag_20", "top 30%": "flag_30"}
@@ -31,11 +31,37 @@ ORDER = {"race": ["AfricanAmerican", "Caucasian", "Asian", "Hispanic", "Other", 
          "gender": ["Female", "Male"],
          "age_band": ["<30", "30-60", "60+"]}
 
+# Intersectional view (proposal section 5): race x gender and race x age band.
+SEP = " × "
+INTERSECTIONS = {"race_gender": ("race", "gender"), "race_age": ("race", "age_band")}
+for _name, (_a, _b) in INTERSECTIONS.items():
+    ORDER[_name] = [f"{x}{SEP}{y}" for x in ORDER[_a] for y in ORDER[_b]]
 
-def load_predictions() -> pd.DataFrame:
-    if not PRED_FILE.exists():
-        raise FileNotFoundError(f"{PRED_FILE} is missing: run `python -m src.model` first.")
-    return pd.read_csv(PRED_FILE)
+# Extra view (history.md, step 3 item 2): the three small race groups pooled.
+# The separate groups stay in every table; Unknown is missing data, not a race,
+# so it is not pooled with them.
+POOLED_LABEL = "Pooled (Asian+Hispanic+Other)"
+POOLED_RACE = {"Asian": POOLED_LABEL, "Hispanic": POOLED_LABEL, "Other": POOLED_LABEL}
+ORDER["race_pooled"] = ["AfricanAmerican", "Caucasian", POOLED_LABEL, "Unknown"]
+MAIN_PAIRS["race_pooled"] = MAIN_PAIRS["race"]
+
+
+def add_intersections(pred: pd.DataFrame) -> pd.DataFrame:
+    """Copy of pred with the combined group columns: one per intersection
+    (e.g. 'AfricanAmerican × Female') and race_pooled (small race groups pooled)."""
+    out = pred.copy()
+    for name, (a, b) in INTERSECTIONS.items():
+        out[name] = out[a].astype(str) + SEP + out[b].astype(str)
+    out["race_pooled"] = out["race"].replace(POOLED_RACE)
+    return out
+
+
+def load_predictions(split: str = "test") -> pd.DataFrame:
+    """Saved step 2 predictions: "test" for the audit, "val" for fitting mitigations."""
+    path = {"test": PRED_FILE, "val": VAL_PRED_FILE}[split]
+    if not path.exists():
+        raise FileNotFoundError(f"{path} is missing: run `python -m src.model` first.")
+    return pd.read_csv(path)
 
 
 def group_table(pred: pd.DataFrame, attr: str, flag: str = MAIN_FLAG) -> pd.DataFrame:
@@ -56,7 +82,7 @@ def group_table(pred: pd.DataFrame, attr: str, flag: str = MAIN_FLAG) -> pd.Data
     t["mean_score"] = g["score"].mean()          # compare with base_rate
     t["brier"] = g.apply(lambda d: np.mean((d["score"] - d["y"]) ** 2))
     t["small_cell"] = t["n_pos"] < SMALL_CELL
-    t = t.reindex([x for x in ORDER[attr] if x in t.index])
+    t = t.reindex([x for x in ORDER.get(attr, sorted(t.index)) if x in t.index])
     return t.astype({"n": int, "n_pos": int})
 
 

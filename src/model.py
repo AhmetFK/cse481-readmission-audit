@@ -4,7 +4,8 @@ Leakage rule: every fitted step (one-hot categories, rare-category grouping,
 scaling, the model, the decision threshold) sees the training split only, and
 the threshold is chosen on the validation split. The test split is scored once
 and its predictions are saved, so step 3 (fairness) reuses them without
-touching the test set again.
+touching the test set again. Validation predictions are saved too: the
+post-processing mitigation (ThresholdOptimizer) is fitted on them, never on test.
 """
 from pathlib import Path
 
@@ -22,6 +23,7 @@ from src import data
 from src.split import SEED, patient_split
 
 PRED_FILE = data.DATA_DIR / "test_predictions.csv"
+VAL_PRED_FILE = data.DATA_DIR / "val_predictions.csv"
 FIG_DIR = Path(__file__).resolve().parent.parent / "figures"
 
 # A category seen fewer than this many times in TRAIN is merged into
@@ -84,6 +86,19 @@ def coefficients(model: Pipeline) -> pd.DataFrame:
     return out.reindex(out["coef"].abs().sort_values(ascending=False).index)
 
 
+def prediction_frame(df: pd.DataFrame, groups: pd.DataFrame, rows: pd.Index, y: np.ndarray,
+                     p: np.ndarray, thresholds: dict) -> pd.DataFrame:
+    """Ids, audit groups, label, score and one flag column per validation threshold."""
+    pred = groups.loc[rows].copy()
+    pred.insert(0, "patient_nbr", df.loc[rows, "patient_nbr"])
+    pred.insert(0, "encounter_id", df.loc[rows, "encounter_id"])
+    pred["y"] = y
+    pred["score"] = p
+    for r, t in thresholds.items():
+        pred[f"flag_{int(r * 100)}"] = (p >= t).astype(int)
+    return pred
+
+
 def run(seed: int = SEED) -> dict:
     """Full step 2. Returns everything the notebook shows."""
     df = data.clean(data.load_raw())
@@ -105,17 +120,14 @@ def run(seed: int = SEED) -> dict:
         for k in ["val", "test"] for r, t in thresholds.items()])
 
     # Test predictions + audit groups for step 3 (test set is not scored again).
-    pred = groups.loc[idx["test"]].copy()
-    pred.insert(0, "patient_nbr", df.loc[idx["test"], "patient_nbr"])
-    pred.insert(0, "encounter_id", df.loc[idx["test"], "encounter_id"])
-    pred["y"] = yy["test"]
-    pred["score"] = p["test"]
-    for r, t in thresholds.items():
-        pred[f"flag_{int(r * 100)}"] = (p["test"] >= t).astype(int)
+    pred = prediction_frame(df, groups, idx["test"], yy["test"], p["test"], thresholds)
     pred.to_csv(PRED_FILE, index=False)
+    # Validation predictions: the ThresholdOptimizer mitigation is fitted on these.
+    val_pred = prediction_frame(df, groups, idx["val"], yy["val"], p["val"], thresholds)
+    val_pred.to_csv(VAL_PRED_FILE, index=False)
 
     return {"model": model, "features": X.columns.tolist(), "idx": idx, "y": yy, "p": p, "thresholds": thresholds,
-            "scores": scores, "decisions": decisions, "predictions": pred}
+            "scores": scores, "decisions": decisions, "predictions": pred, "val_predictions": val_pred}
 
 
 if __name__ == "__main__":
@@ -130,3 +142,4 @@ if __name__ == "__main__":
     print("\nScore metrics:\n", out["scores"].round(4))
     print("\nDecision metrics:\n", out["decisions"].round(4).to_string(index=False))
     print(f"\nTest predictions saved to {PRED_FILE}")
+    print(f"Validation predictions saved to {VAL_PRED_FILE}")
