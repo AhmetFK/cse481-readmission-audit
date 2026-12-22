@@ -8,6 +8,8 @@ Bu dosya ekipte alınan kararları ve gerekçelerini tutar. Kod yazmadan önce o
 - Sızıntı kuralı: **tek satıra bakan** işlem (satır silme, `?` → `Unknown`, ICD-9 gruplama) split'ten önce yapılabilir. **Birçok satırdan bir şey hesaplayan** işlem (ortalama, ölçek, kategori frekansı, eşik) yalnızca train'e fit edilir.
 - Test seti yalnızca en sonda, bir kez kullanılır. Eşik ve hiperparametre seçimi val'de yapılır.
 
+> **Ahmet'e not (Buse, 22 Aralık): mitigation adımına başlamadan önce Buse'ye sor.** Reweighing modeli yeniden eğitmeyi (re-training) gerektiriyor; yanlış ayarla eğitilirse ana sonuçlarla karşılaştırma bozulur. Başlamadan önce birlikte netleştirelim: aynı split ve seed, ağırlıkların yalnızca train'de hesaplanması, kullanılacak 4 grup (Adım 3, madde 2, "Grup kullanım kuralı") ve açık olan K2 kararı (kapasite, `plan.md`). Ana model ve `data/test_predictions.csv` değiştirilmemeli; mitigation sonuçları ayrı dosyaya yazılmalı.
+
 **Çalıştırma**
 ```bash
 pip install -r requirements.txt
@@ -409,6 +411,25 @@ Kalın: aralık 0'ı içermiyor. FPR farkı, AA − Caucasian, C'de %20: −0,03
 **Eşik tartışması (29 Kasım):** %20 yerine %30 tartışıldı. Test'te %30'a geçmek recall'ı 0,384'ten 0,500'e çıkarıyor, ama işaretlenen hasta sayısını 3.905'ten 5.900'e (+%51) yükseltiyor. Fazladan işaretlenen 1.995 hastanın yalnızca 264'ü (≈ %13) gerçekten geri dönüyor; bu oran rastgele seçimdeki %11,4'e çok yakın. Kapasite varsayımı değişmediği için **%20 ana ayar olarak kaldı**, %10 ve %30 duyarlılık analizi olarak raporlanıyor. Eşik, Adım 3'teki test fairness sonuçlarına bakılarak değiştirilmeyecek. Adım 3'te grup metrikleri üç eşik için de raporlanacak.
 
 **AI kullanım beyanı:** Ders kuralı her teslimde (memo, rapor) hangi AI aracının ne için kullanıldığının yazılmasını istiyor. Proposal'da da bu beyan var. Memoda bu bölüm unutulmamalı.
+
+## Yönetişim: EU AI Act (22 Aralık 2026, taslak)
+
+Taslak: `docs/governance.md` (İngilizce, rapor bölüm 7). Yasa metni artificialintelligenceact.eu'dan okundu (22 Aralık), Digital Omnibus değişiklikleri dahil. "To check" maddeleri EUR-Lex'ten doğrulanacak. KVKK bölümü Ahmet'in (TODO).
+
+**Kararlar / tespitler (Buse, 22 Aralık):**
+1. **Yasa Türkiye'de doğrudan uygulanmıyor** (Madde 2: AB pazarı, AB'deki deployer ya da çıktının AB'de kullanılması). Yine de analiz yasaya göre yapılıyor. Gerekçe: en ayrıntılı AI düzenlemesi ve Türkiye için referans; aynı skoru AB hastanelerine satan bir provider tamamen kapsamda olur; ders bunu istiyor. Türkiye'de doğrudan geçerli olan KVKK.
+2. **Varsayılan senaryo: devlet hastanesi.** Proposal yalnızca "Turkish hospital" diyor (proposal'da yok, netleştirme). Gerekçe: Annex III 5(a) "public authorities" diyor; özel hastane için sınıflandırma belirsizleşiyor.
+3. **Sınıf: yüksek risk** (Madde 6(2) + Annex III 5(a): kamu otoritesinin sağlık hizmeti dahil kamu hizmetlerine uygunluğu değerlendirmesi). Takip araması/ev ziyareti bir sağlık hizmeti, skor kimin alacağını belirliyor. Madde 6(3) istisnası uygulanmıyor: sağlık verisinden risk tahmini profilleme sayılır ve profilleme yapan Annex III sistemi her zaman yüksek risklidir.
+4. **Belirsizlikler raporda açıkça yazılacak:** hastane içi önceliklendirmenin "eligibility" sayılıp sayılmadığı; özel hastanede Madde 6(1) + MDR (tıbbi cihaz yazılımı) yolunun tartışmalı olması. Öneri: her hastanede yüksek risk gibi davranmak.
+5. **Tarihler:** Annex III yüksek risk yükümlülükleri Digital Omnibus ile **2 Aralık 2027**'ye ertelendi (önceden 2 Ağustos 2026). Madde 86 (açıklama hakkı) 2 Ağustos 2026'dan beri geçerli.
+6. **Madde 10(5) silindi, yerine Madde 4a geldi** (önyargı tespiti için özel nitelikli veri işleme koşulları). Bizim ırkı yalnızca audit için kullanmamız bu maddeye bağlanıyor.
+7. **Impact assessment Madde 27 FRIA yapısında (a–f)** yazıldı; devlet hastanesi kamu hukuku tüzel kişisi olduğu için FRIA zorunlu. Riskler bizim bulgularımıza bağlandı (AA kadınlar, Pooled grup, etiket yanlılığı, yaş bulgusunun veri seçimine bağlılığı, ABD verisinin Türkiye'ye taşınması).
+
+## Rapor formatı (22 Aralık 2026)
+
+**Değişti (22 Aralık, Buse): iki sütun yok.** Rapor LaTeX'te **tek sütun** yazılacak. Gerekçe: proje tanımı 8–12 sayfa istiyor ve sayfa ölçüsü belirtmiyor; iki sütun sayfaya çok metin sığdırdığı için 8 sayfanın altında kalma riski var. Şablon ayrıntısı sonra seçilecek.
+
+~~**Karar (Buse):** final rapor LaTeX'te, IEEE iki sütun formatında (`IEEEtran`) yazılacak.~~ Proje tanımı dosya formatı belirtmiyor; yalnızca model card ve datasheet'in ekte olmasını istiyor (ekler 8–12 sayfa sınırına sayılmıyor). Model card ve datasheet şimdilik Markdown'da (`docs/`) tamamlanıyor, **en sonda** LaTeX ekine aktarılacak; böylece iki kopya birbirinden ayrışmıyor.
 
 ## Sonraki haftalar için notlar
 
