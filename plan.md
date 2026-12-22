@@ -8,10 +8,10 @@ Bu plan proposal'ın (bölüm 2, 5, 6) ve ders proje tanımının (final rapor b
 |---|---|---|---|
 | 1–2 | Veri, temizlik, patient-level split, baseline LR | Buse / Ahmet | ✅ bitti (Adım 1–2) |
 | 3 | İlk grup metrikleri, taslak model card, değerlendirme, progress memo | Buse / Ahmet | ✅ bitti (Adım 3) |
-| 4 (30 Kas–6 Ara) | Tam fairness audit + kesişimsel görünüm / Bootstrap CI | Buse / Ahmet | ❌ başlanmadı |
-| 5 (7–13 Ara) | Threshold mitigation + trade-off grafikleri / Reweighing + önce-sonra tabloları | Buse / Ahmet | ❌ |
-| 6 (14–20 Ara) | Datasheet + membership inference / SHAP + faithfulness | Buse / Ahmet | ❌ |
-| 7 (21–27 Ara) | EU AI Act sınıfı + impact assessment / KVKK + paydaş–zarar matrisi | Buse / Ahmet | ❌ (bu hafta) |
+| 4 (30 Kas–6 Ara) | Tam fairness audit + kesişimsel görünüm / Bootstrap CI | Buse / Ahmet | ✅ bitti (Adım 4a–4c: CI, kesişim, küçük hücre kararı, ilk yatış; A1–A4) |
+| 5 (7–13 Ara) | Threshold mitigation + trade-off grafikleri / Reweighing + önce-sonra tabloları | Buse / Ahmet | ❌ (gruplar kararlaştırıldı; K2 açık) |
+| 6 (14–20 Ara) | Datasheet + membership inference / SHAP + faithfulness | Buse / Ahmet | 🟡 datasheet taslağı hazır; membership inference, SHAP, faithfulness yok |
+| 7 (21–27 Ara) | EU AI Act sınıfı + impact assessment / KVKK + paydaş–zarar matrisi | Buse / Ahmet | 🟡 EU AI Act + impact assessment taslağı hazır; KVKK ve paydaş–zarar matrisi yok |
 | 8 (28 Ara–3 Oca) | Rapor 1, 4, 7, 8 / Rapor 2–3, 5–6 + README | Buse / Ahmet | ❌ |
 | 9 (4–8 Oca) | Düzenleme, figürler / Tüm kodu README'den yeniden çalıştırma | Buse / Ahmet | ❌ |
 
@@ -42,7 +42,7 @@ Kod gerektirmeyen işler (datasheet, EU AI Act, KVKK, paydaş–zarar matrisi) k
 - [x] **A2. Kesişimsel görünüm** (22 Aralık, sonuçlar history.md Adım 4b, `notebooks/04_ci_intersectional.ipynb`). Eski tanım: race × gender ve race × age band. Her hücrede n ve pozitif sayısı; küçük hücre kuralı (< 50 pozitif) uygulanır. Proposal: "pool or mark cells that are too small".
 - [x] **A3. Küçük hücre kararı** (22 Aralık; ayrı gruplar kalıyor + ek görünüm "Pooled (Asian+Hispanic+Other)", Unknown ayrı; history.md Adım 3 madde 2; Ahmet'in onayı bekleniyor). Eski tanım: İşaretli gruplar: Asian, Hispanic, Other, Unknown, <30. Birleştirilecek mi, yalnızca işaretli mi kalacak.
 - [x] **A4. "Yalnızca ilk yatış" karşılaştırması** (22 Aralık, `src/first_only.py`, `notebooks/05_first_only.ipynb`, sonuçlar history.md Adım 4c). Eski tanım: `data.clean(raw, first_only=True)` hazır. Proposal bölüm 2'de taahhüt edilmiş (Strack et al.). Model metrikleri ve ana fairness farkları iki veri sürümünde yan yana.
-- [ ] **A5. Mitigation 1: Reweighing** (Ahmet). Kamiran & Calders sample weight'leri, yalnızca train'de hesaplanır, `model.fit(..., sample_weight=...)`. Önce/sonra: recall farkı, kalibrasyon, genel PR-AUC/recall.
+- [ ] **A5. Mitigation 1: Reweighing** (Ahmet). **⚠ Başlamadan önce Buse'ye sor:** model yeniden eğitilecek (re-training); split, seed, gruplar ve K2 birlikte netleştirilmeli (bkz. history.md başındaki not). Kamiran & Calders sample weight'leri, yalnızca train'de hesaplanır, `model.fit(..., sample_weight=...)`. Önce/sonra: recall farkı, kalibrasyon, genel PR-AUC/recall.
 - [ ] **A6. Mitigation 2: ThresholdOptimizer** (Buse). Fairlearn, `constraints="true_positive_rate_parity"` (ana metrik equal opportunity olduğu için). Val'de fit edilir, test bir kez. Trade-off grafiği: recall farkı vs. genel recall / precision / işaretlenen hasta sayısı. Irkın karar anında kullanılmasının hukuki ve klinik sorunu tartışılır (proposal bölüm 5).
 - [ ] **A7. Trade-off tartışması.** Kleinberg et al.: equal opportunity iyileşirken grup içi kalibrasyon ne oldu?
 
@@ -50,7 +50,7 @@ Kod gerektirmeyen işler (datasheet, EU AI Act, KVKK, paydaş–zarar matrisi) k
 
 - [ ] **B1. SHAP** (Ahmet). Global (ortalama |SHAP|, katsayılarla karşılaştırma) ve yerel (örnek hastalar: bir doğru pozitif, bir kaçırılan pozitif, mümkünse farklı gruplardan). `requirements.txt`'ye `shap` eklenecek.
 - [ ] **B2. Faithfulness kontrolü** (Ahmet). Açıklamaların modeli gerçekten yansıtıp yansıtmadığı (yöntem: aşağıda K5).
-- [ ] **B3. Datasheet** (Buse). Gebru et al. başlıkları, ek (appendix) olarak.
+- [x] **B3. Datasheet** (22 Aralık, taslak: `docs/datasheet.md`; iki "To check" maddesi Strack et al. 2014'ten doğrulanacak). Eski tanım: Gebru et al. başlıkları, ek (appendix) olarak.
 - [ ] **B4. Model card'ı tamamla** (Buse). `docs/model_card.md` içindeki TODO'lar: CI, kesişimsel gruplar, mitigation, açıklamalar, MIA, EU AI Act, first-only.
 
 ### C. Privacy testi (rapor bölüm 6, 10 puan)
@@ -59,13 +59,14 @@ Kod gerektirmeyen işler (datasheet, EU AI Act, KVKK, paydaş–zarar matrisi) k
 
 ### D. Yönetişim (rapor bölüm 7, 10 puan)
 
-- [ ] **D1. EU AI Act risk sınıfı + gereken kontroller** (Buse). Türkiye'deki varsayımsal bir hastanede kullanım (proposal etik bölümü). Gerekçeli sınıflandırma ve yüksek risk ise gereken kontroller.
-- [ ] **D2. Impact assessment** (Buse). Kısa özet.
+- [x] **D1. EU AI Act risk sınıfı + gereken kontroller** (22 Aralık, taslak: `docs/governance.md`; "To check" maddeleri EUR-Lex'ten doğrulanacak). Eski tanım: Türkiye'deki varsayımsal bir hastanede kullanım (proposal etik bölümü). Gerekçeli sınıflandırma ve yüksek risk ise gereken kontroller.
+- [x] **D2. Impact assessment** (22 Aralık, taslak: `docs/governance.md` bölüm 4, Madde 27 FRIA yapısında). Eski tanım: Kısa özet.
 - [ ] **D3. KVKK noktaları** (Ahmet). Sağlık ve ırk verisi özel nitelikli kişisel veri (md. 6); hukuki dayanak, güvenceler.
 - [ ] **D4. Paydaş–zarar matrisi** (Ahmet). Rapor bölüm 2 bunu açıkça istiyor. Proposal bölüm 3'teki paydaşlar × bölüm 4'teki üç zarar, her zararın pipeline'da girdiği aşama.
 
 ### E. Rapor ve teslim (8–12 sayfa, ekler hariç)
 
+- [ ] **E0. Rapor formatı (karar, 22 Aralık; değişti: iki sütun yok):** LaTeX, **tek sütun** (şablon sonra seçilecek). Model card (`docs/model_card.md`) ve datasheet (`docs/datasheet.md`) **en son**, Markdown'da tamamlandıktan sonra ek (appendix) olarak LaTeX'e aktarılır; o zamana kadar tek kaynak Markdown dosyaları. Ekler 8–12 sayfa sınırına sayılmıyor.
 - [ ] **E1.** Rapor bölümleri: Buse 1, 4, 7, 8; Ahmet 2, 3, 5, 6 (proposal iş planı).
 - [ ] **E2.** Bölüm 8 "test etmediklerimiz" listesi dürüst olmalı: tek model, tek veri seti, ABD verisi, etiket = "bakıma erişim" sorunu (Obermeyer), distribution shift test edilmedi vb.
 - [ ] **E3.** README: kurulum + tüm adımları baştan çalıştırma komutları (Ahmet, temiz ortamda deneyecek).
