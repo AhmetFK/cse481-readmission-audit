@@ -41,7 +41,7 @@
 | Validation | 19,868 | 13,993 | 0.114 |
 | Test | 19,867 | 13,951 | 0.114 |
 
-- **TODO (week 6):** full datasheet (Gebru et al.) in the appendix.
+- **Datasheet:** `docs/datasheet.md` (Gebru et al., 2021), appendix of the report.
 
 ## 6. Quantitative analyses (test split)
 **Overall:** ROC-AUC 0.663, PR-AUC 0.220 (base rate 0.114), Brier 0.097. At the top-20% threshold: recall 0.384, precision 0.222, FPR 0.173, selection rate 0.197. Train and validation results are almost the same (no overfitting).
@@ -70,7 +70,7 @@
 - **Allocative harm:** a group with lower recall gets fewer follow-up calls and visits for the same need.
 - **Quality-of-service harm:** small groups (Asian, Other, Unknown race, age <30) have very few positives; their scores are less reliable and the audit cannot measure them well.
 - **Label bias (social-system harm):** readmission is only seen if it happened in one of the 130 participating hospitals, so the label partly measures contact with care, not only need (cf. Obermeyer et al., 2019).
-- **Sensitive data:** race and health data are special-category personal data under KVKK art. 6; a real deployment needs a legal basis and safeguards. **TODO (week 7):** EU AI Act risk class and impact assessment.
+- **Sensitive data:** race and health data are special-category personal data under KVKK art. 6; a real deployment needs a legal basis and safeguards. **EU AI Act:** high-risk (Art. 6(2), Annex III point 5(a)) for a public-hospital deployment; required controls and a draft impact assessment in `docs/governance.md`.
 - **Privacy:** **TODO (week 6):** membership-inference test on our own model.
 
 ## 8. Caveats and recommendations
