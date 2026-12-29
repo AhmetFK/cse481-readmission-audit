@@ -1,6 +1,6 @@
 # Model Card (draft) — 30-Day Readmission Risk Score for Diabetic Inpatients
 
-*Draft, updated 29 December 2026 with the week-4 results (confidence intervals, intersectional groups, first-encounter-only check) and the group-threshold mitigation. Structure follows Mitchell et al. (2019), "Model Cards for Model Reporting". Sections marked **TODO** are completed in later weeks.*
+*Draft, updated 29 December 2026 with the week-4 results (confidence intervals, intersectional groups, first-encounter-only check) and the mitigation results (group thresholds, reweighing). Structure follows Mitchell et al. (2019), "Model Cards for Model Reporting". Sections marked **TODO** are completed in later weeks.*
 
 ## 1. Model details
 - **Developed by:** Buse Koca and Ahmet Faruk Kemal Keskinsoy, CSE 481 (Responsible AI), Gebze Technical University, Fall 2026. Built for a course audit, not for clinical use.
@@ -115,7 +115,11 @@ At the level of single attributes no recall gap is clear, and all calibration-ga
 - The capacity-fixed version equalises recall on validation (0.383 in every group) but not on test. On validation the race groups were already close, with the opposite sign to test, so the test gaps are mostly sampling noise that thresholds cannot remove. Only Unknown race improves (0.243 → 0.378).
 - Thresholds use race only, so the gap among women stays. Both versions use race at decision time, and ThresholdOptimizer randomises some decisions.
 
-**TODO:** reweighing before/after (week 5), global and local explanations with a faithfulness check (week 6).
+**Mitigation 2, reweighing (Kamiran & Calders, 2012; model refitted, threshold again top 20% on validation):** almost no effect. ROC-AUC 0.663, PR-AUC 0.220, recall 0.384 and within-group calibration are unchanged; only 110 of 19,867 test decisions change. AfricanAmerican − Caucasian recall gap −0.019 [−0.080, 0.043]; among women −0.087 [−0.168, −0.005]. The two large groups already have the same readmission rate in training (0.118 vs 0.115), so their weights are ≈ 1: reweighing targets label–group independence, while our main metric is equal opportunity.
+
+**Conclusion of the mitigation step:** none of the three versions closes the race gaps or the gap among African American women; the only large recall gain (ThresholdOptimizer) comes from flagging twice as many patients.
+
+**TODO:** global and local explanations with a faithfulness check (week 6).
 
 ## 7. Ethical considerations
 - **Allocative harm:** a group with lower recall gets fewer follow-up calls and visits for the same need. The clearest example in our audit is African American women (recall 0.335 vs 0.417 for Caucasian women; see Section 6).
