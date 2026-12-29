@@ -8,6 +8,8 @@ Bu dosya ekipte alınan kararları ve gerekçelerini tutar. Kod yazmadan önce o
 - Sızıntı kuralı: **tek satıra bakan** işlem (satır silme, `?` → `Unknown`, ICD-9 gruplama) split'ten önce yapılabilir. **Birçok satırdan bir şey hesaplayan** işlem (ortalama, ölçek, kategori frekansı, eşik) yalnızca train'e fit edilir.
 - Test seti yalnızca en sonda, bir kez kullanılır. Eşik ve hiperparametre seçimi val'de yapılır.
 
+> **İş bölümü (29 Aralık):** Ahmet, proposal'da kendisine ait işlerin (reweighing, SHAP ve faithfulness, KVKK, paydaş–zarar matrisi, README) Buse tarafından da yapılabileceğini kabul etti. Proposal'daki "diğer üye gözden geçirir" kuralı devam ediyor: kim yazdıysa diğeri gözden geçirir. **Raporda iş bölümü proposal'daki gibi yazılacak** (Buse, 29 Aralık): sınavda herkes projenin tamamından sorumlu, ikimiz de bütün işlere çalışıyoruz.
+>
 > **Ahmet'e not (Buse, 22 Aralık): mitigation adımına başlamadan önce Buse'ye sor.** Reweighing modeli yeniden eğitmeyi (re-training) gerektiriyor; yanlış ayarla eğitilirse ana sonuçlarla karşılaştırma bozulur. Başlamadan önce birlikte netleştirelim: aynı split ve seed, ağırlıkların yalnızca train'de hesaplanması, kullanılacak 4 grup (Adım 3, madde 2, "Grup kullanım kuralı") ve açık olan K2 kararı (kapasite, `plan.md`). Ana model ve `data/test_predictions.csv` değiştirilmemeli; mitigation sonuçları ayrı dosyaya yazılmalı.
 
 **Çalıştırma**
@@ -20,6 +22,7 @@ python -m src.bootstrap  # adım 4: hasta bazında bootstrap %95 aralıkları (4
 ```
 `notebooks/04_ci_intersectional.ipynb`: adım 4a ve 4b tabloları ve figürleri (önce `src.model` çalışmış olmalı).
 `python -m src.first_only` / `notebooks/05_first_only.ipynb`: adım 4c, yalnızca ilk yatış varyantını eğitir ve ana modelle karşılaştırır (önce `src.model` çalışmış olmalı).
+`python -m src.mitigation` / `notebooks/06_mitigation.ipynb`: adım 5a, grup bazlı eşikler (ThresholdOptimizer + kapasite sabit %20); val ve test tahminlerini okur, model yeniden eğitilmez (önce `src.model` çalışmış olmalı).
 `notebooks/03_fairness.ipynb`: adım 3 tabloları ve figürleri (önce `src.model` çalışmış olmalı; notebook 02 de aynı dosyayı üretir).
 Notebook'lar: `notebooks/01_data_split.ipynb` (adım 1: her filtreden sonra kalan satır/hasta, hasta başına yatış, split ve sızıntı kontrolü, grup boyutları), `notebooks/02_baseline_model.ipynb` (adım 2 çıktıları ve grafikleri).
 - `notebooks/progress_check.ipynb`: progress check teslimi (29 Kasım). Adım 1–3'ü ham veriden baştan çalıştırır (baseline, ilk fairness sonuçları), model card taslağını `docs/model_card.md`'den gösterir, açık sorunları ve planı listeler. Yeni hesap yok, yalnızca `src` fonksiyonlarını çağırır. En üstteki "Open in Colab" bağlantısı `main` dalındaki dosyayı açar.
@@ -390,6 +393,95 @@ Kalın: aralık 0'ı içermiyor. FPR farkı, AA − Caucasian, C'de %20: −0,03
 - **Yaş (en büyük değişiklik):** 60+ − 30–60 recall farkı A'da 0,024 iken C'de 0,199. İlk yatışlarda 30–60 yaş hastalar çok daha sık kaçırılıyor. Olası açıklama: tüm yatışlarda 30–60 yaştaki sık yatan hastalar `number_inpatient` sayesinde kolay yakalanıyor; ilk yatışta bu bilgi olmadığı için model yaşa daha çok dayanıyor ve yaşlıları işaretliyor. **Yaş bulgusu veri seçimine bağlı**; raporda bu açıkça yazılmalı.
 - **Gender:** belirgin bir değişiklik yok.
 - **Hangi sonuç ana sonuç:** ana analiz tüm yatışlarla kalıyor (proposal'daki ana tanım). İlk-yatış sonuçları bölüm 3 ve 4'te duyarlılık analizi olarak raporlanır.
+
+---
+
+## Mitigation hazırlığı: kapasite kararı K2 (29 Aralık 2026)
+
+**Soru:** gruplara ayrı eşik verildiğinde toplam kaç hasta işaretlenir ve sonuç ana modelle nasıl adil karşılaştırılır? Fairlearn `ThresholdOptimizer` recall'ları eşitlerken toplam işaretleme oranını %20'de tutmuyor. Varsayılan hedefi doğruluk (accuracy) olduğu için, %11 pozitif oranında çok az hasta işaretleyebilir; başka bir hedefle çok daha fazla. Oran değişirse "recall arttı" sonucu mitigation'dan değil, daha çok hasta işaretlenmesinden gelebilir; hastanenin kapasitesi ise aynı.
+
+**Karar (Buse, 29 Aralık): ikisi birden yapılıp karşılaştırılacak.**
+1. **Fairlearn `ThresholdOptimizer`** (proposal bölüm 5'teki araç, Hardt et al. 2016), `constraints="true_positive_rate_parity"`, val tahminlerine fit edilir, test bir kez. Sonuç **işaretlenen hasta oranı ve sayısıyla birlikte** raporlanır.
+2. **Kapasite sabit (%20) grup eşikleri (proposal'dan küçük sapma: Fairlearn aracı değil, kendi kodumuz).** Grup başına eşikler val'de, grupların recall'ı eşit olacak ve toplam işaretleme oranı %20 kalacak şekilde aranır; test bir kez. Gerekçe: projenin sorusu "aynı kaynakla daha adil dağıtım mümkün mü?"; ana modelle birebir karşılaştırma ancak aynı kapasitede yapılabilir. Yöntem yine Hardt et al.'ın grup bazlı eşik fikri; yalnızca kapasite kısıtı ekleniyor.
+- Raporda iki sonuç ana modelle yan yana: recall farkları (race, Pooled grup, race × gender), genel recall/precision, işaretlenen hasta sayısı, grup içi kalibrasyon (Kleinberg trade-off'u).
+- Gruplar: 4 grup (AA, Caucasian, Pooled (Asian+Hispanic+Other), Unknown), Adım 3, madde 2, "Grup kullanım kuralı".
+- **Reweighing için de geçerli:** yeniden eğitilen modelde de eşik val'de "en riskli %20" kuralıyla seçilir, kapasite kendiliğinden korunur.
+
+**Ek karar (Buse, 29 Aralık): ThresholdOptimizer ayarları.**
+- **`objective="balanced_accuracy_score"`** (varsayılan `accuracy_score` yerine). Gerekçe: pozitif oranı %11. Accuracy'yi en yüksek yapmanın yolu neredeyse kimseyi işaretlememek; o zaman tüm grupların recall'u ≈ 0 olur ve kısıt "eşit" görünür ama sonuç işe yaramaz. `true_positive_rate` hedefi ise tersine herkesi işaretlemeye kayar. Balanced accuracy, recall ile (1 − FPR) ortalaması olduğu için iki hatayı dengeler ve %11 pozitif oranında anlamlı bir eşik verir.
+- **`random_state=42`.** Fairlearn bazı gruplarda iki eşik arasında rastgele seçim yapabilir (aynı skorlu iki hastadan biri işaretlenip diğeri işaretlenmeyebilir). Seed sonucu tekrarlanabilir yapar. Bu rastgeleliğin bireysel adalet sorunu raporda tartışılır; kapasite sabit sürümde rastgelelik yoktur.
+- **Kapasite sabit sürümün yöntemi:** ortak bir hedef recall `r` için her grupta recall'u `r`'ye ulaştıran eşik val'de bulunur; `r`, toplam işaretleme oranı %20 olana kadar ikili aramayla ayarlanır.
+
+---
+
+## Adım 5a: Grup bazlı eşikler, A6 (29 Aralık 2026, tamamlandı)
+
+Kod: `src/mitigation.py` (`python -m src.mitigation`). Notebook: `notebooks/06_mitigation.ipynb` (reweighing, A5, aynı notebook'a eklenecek). Çıktı: `data/test_predictions_threshold.csv` (baseline + iki yeni karar sütunu: `flag_to`, `flag_cap20`). Figür: `figures/step5_threshold_mitigation.png`. **Model ve `data/test_predictions.csv` değişmedi.**
+
+**Uygulama kararları:**
+- **Model yeniden eğitilmedi; kaydedilen skorlar kullanıldı.** Fairlearn'e, tahmini kaydedilmiş skorun kendisi olan boş bir "model" verildi (`prefit=True`). Gerekçe: eşik yöntemi modelin skorunu değiştirmez, yalnızca kararı değiştirir; aynı skorla çalışmak önce/sonra karşılaştırmasını birebir yapar ve test'in tekrar skorlanmasını önler.
+- **Eşikler val'de seçildi, test bir kez.** Adım 2'deki kuralla aynı.
+- **Gruplar: 4 grup (`race_pooled`).** Adım 3 "grup kullanım kuralı". Asian, Hispanic ve Other aynı eşiği paylaşır.
+- **Kontrol:** baseline satırları Adım 3 ve 4a'daki sayılarla birebir aynı.
+
+**Val'de (eşiklerin seçildiği yer):**
+- ThresholdOptimizer hastaların %39,4'ünü işaretledi (kapasitenin yaklaşık iki katı). Gruplarda iki eşik arasında rastgele seçim yapıyor (eşikler 0,089–0,120).
+- Kapasite sabit: ortak hedef recall 0,383; eşikler AA 0,1450, Caucasian 0,1419, Pooled 0,1440, Unknown 0,1252 (baseline tek eşik 0,1424). Eşikler neredeyse aynı, yalnızca Unknown'ınki belirgin düşük.
+- **Önemli:** val'de baseline recall AA 0,408, Caucasian 0,382, Pooled 0,392, Unknown 0,308. Yani val'de AA − Caucasian farkı test'tekinin **ters işaretli** (+0,026'ya karşı −0,024).
+
+**Test sonuçları (%95 CI, hasta bazında bootstrap):**
+
+| | İşaretlenen | Genel recall | Precision | FPR |
+|---|---|---|---|---|
+| Baseline (en riskli %20) | 3.905 | 0,384 | 0,222 | 0,173 |
+| ThresholdOptimizer | 7.840 | 0,604 | 0,174 | 0,368 |
+| Kapasite sabit %20 | 3.919 | 0,385 | 0,222 | 0,173 |
+
+| Recall farkı | Baseline | ThresholdOptimizer | Kapasite sabit |
+|---|---|---|---|
+| AA − Caucasian | −0,024 [−0,086, 0,038] | −0,039 [−0,096, 0,024] | −0,038 [−0,098, 0,024] |
+| Pooled − Caucasian | −0,110 [−0,227, 0,004] | −0,043 [−0,165, 0,064] | **−0,124 [−0,236, −0,011]** |
+| Female − Male | 0,030 [−0,016, 0,079] | 0,027 [−0,016, 0,071] | 0,031 [−0,016, 0,079] |
+| 60+ − 30-60 | 0,024 [−0,034, 0,086] | **0,092 [0,038, 0,154]** | 0,028 [−0,030, 0,093] |
+| Kadınlarda AA − Caucasian | **−0,082 [−0,164, −0,004]** | **−0,087 [−0,170, −0,012]** | **−0,099 [−0,180, −0,017]** |
+
+Grup recall'u (baseline → ThresholdOptimizer → kapasite sabit): AA 0,371 → 0,572 → 0,359; Caucasian 0,395 → 0,611 → 0,397; Pooled 0,284 → 0,568 → 0,273; Unknown 0,243 → 0,676 → 0,378. FPR farkları ThresholdOptimizer'da netleşti (AA − Caucasian −0,034 [−0,057, −0,011]; 60+ − 30-60 0,146 [0,128, 0,165]).
+
+**Yorum:**
+1. **ThresholdOptimizer adaleti değil kapasiteyi artırdı.** Her grubun recall'u yükseldi, çünkü iki kat hasta işaretlendi; ama ırk farkları kapanmadı, yaş farkı ise büyüdü. Precision 0,222'den 0,174'e düştü: fazladan her 100 aramanın yalnızca ~13'ü tekrar yatacak birine gidiyor (fazladan 3.935 işaretle 498 ek hasta bulundu). K2'de "recall artışı daha çok işaretlemeden gelebilir" endişesi doğrulandı.
+2. **Kapasite sabit sürüm test'te farkları kapatmadı.** Val'de tüm grupların recall'u 0,383'e eşitlendi; test'te AA farkı aynı kaldı, Pooled farkı biraz büyüyüp 0'ı dışlar hale geldi. Yalnızca Unknown iyileşti (0,243 → 0,378).
+3. **Neden aktarılmadı?** Val'de gruplar zaten birbirine yakındı ve farkın işareti test'tekinin tersiydi. Eşikler neredeyse aynı kaldı. Test'teki tek-özellik farkları büyük ölçüde örneklem gürültüsü (Adım 4a'da da aralıklar 0'ı içeriyordu); başka bir örneklemde öğrenilen eşik bu gürültüyü düzeltemez. Bu, raporda önemli bir sonuç: **güven aralığı olmadan bakılsaydı, mitigation "işe yaramadı" ya da "işe yaradı" diye yanlış okunabilirdi.**
+4. **Kesişimsel fark kaldı.** Eşikler yalnızca ırka göre; kadınlarda AA − Caucasian farkı iki sürümde de duruyor (hatta biraz büyüdü). Grup bazlı eşik, kullanılmayan bir alt grubun (ırk × cinsiyet) farkını düzeltmez.
+5. **Kalibrasyon değişmedi**, çünkü skorlar aynı; Kleinberg trade-off'u (A7) asıl reweighing'de (skor değişir) incelenecek.
+6. **Karar anında ırk kullanımı:** iki sürüm de karar anında hastanın ırkını kullanıyor; ThresholdOptimizer ayrıca aynı skorlu iki hastaya rastgele farklı karar verebiliyor. Hukuki ve klinik sorunları raporda tartışılacak (proposal bölüm 5; EU AI Act ve KVKK için `docs/governance.md`).
+
+---
+
+## Privacy testi hazırlığı: membership inference yöntemi K4 (29 Aralık 2026)
+
+Proposal "membership-inference test ... run only on our own model" diyor, yöntemi belirtmiyor (**proposal'da yok**, aşağıdaki seçimler bizim).
+
+**Karar (Buse, 29 Aralık):**
+1. **Üye / üye olmayan:** üyeler train yatışları, üye olmayanlar test yatışları. Split hasta bazında olduğu için bir hastanın yatışları hep aynı tarafta.
+2. **Ana saldırı: loss/güven eşiği** (Yeom et al. 2018). Modelin bir hastadaki kaybı düşükse "eğitimdeydi" tahmini. Ek model gerekmez, yorumu kolay.
+3. **Güçlü saldırı: LiRA** (Carlini et al. 2022). Modelin kopyaları (gölge modeller, ilk ayar 16) hastaların rastgele yarılarıyla, hasta bazında eğitilir; her hasta için "eğitimdeyken" ve "değilken" skor dağılımı çıkar; asıl modelin skoru hangisine benziyorsa o tahmin edilir. Gerekçe: basit saldırı herkese aynı eşiği uygular, doğal olarak kolay tahmin edilen hastaları yanlışlıkla "üye" sayar; LiRA her hastayı kendi zorluğuna göre değerlendirir. LR birkaç saniyede eğitildiği için yapılabilir. Basit saldırının "risk yok" sonucu tek başına zayıf kanıt olurdu.
+4. **Ölçüler:** saldırı AUC'si, advantage (TPR − FPR) ve **düşük yanlış alarm oranında yakalanan üye oranı** (TPR @ FPR %1 ve %0,1; Carlini et al.'ın önerdiği ölçü).
+5. **Grup bazında:** raporlama kuralına göre 6 race grubu + Pooled ek satırı, gender ve yaş bandı; küçük gruplar daha açık olabilir. Küçük hücreler yine işaretli.
+6. **Beklenti (önceden yazılıyor):** model basit (175 girdi), veri büyük, train ve test ROC-AUC neredeyse aynı (0,669 / 0,663); saldırıların şansa (AUC ≈ 0,5) yakın çıkması bekleniyor.
+7. **Ek robustness kanıtı (rapor bölüm 6):** Adım 4c'deki ilk-yatış sonucu bir **dağılım kayması (distribution shift)** testi olarak da yorumlanacak: başka bir hasta kitlesinde ROC-AUC 0,663 → 0,637, yaş recall farkı 0,024 → 0,199. Yeni analiz değil, var olan sonucun ek yorumu; proposal'a aykırı değil.
+8. **Test edilemeyenler (bölüm 8'e):** zaman kayması (veride tarih yok), hastane kayması (hastane kimliği yok), Türkiye verisine taşıma (veri yok).
+
+---
+
+## Açıklamalar hazırlığı: faithfulness yöntemi K5 (29 Aralık 2026)
+
+Proposal (iş planı 6. hafta, Ahmet): "SHAP explanations; faithfulness check". Faithfulness yöntemi belirtilmemiş (**proposal'da yok**, aşağıdaki seçimler bizim). Karar Buse tarafından alındı; B1–B2 Ahmet'in işi olduğu için **Ahmet'in onayı bekleniyor**.
+
+**Karar (Buse, 29 Aralık): üç yöntem birlikte.**
+1. **SHAP** (Lundberg & Lee 2017; proposal'daki yöntem). Yerel: örnek hastalar (doğru pozitif, kaçırılan pozitif, mümkünse farklı gruplardan). Global: ortalama |SHAP|. One-hot sütunlar özellik başına toplanarak yorumlanır (ör. `medical_specialty`'nin 70'ten fazla sütunu tek özellik). Irkla bağlantılı olabilecek özelliklere (`payer_code`, `admission_source_id`) ayrıca bakılır (Adım 1, madde 5'teki proxy uyarısı).
+2. **Deletion testi (asıl faithfulness testi).** Her örnek hastada SHAP'ın o hasta için en önemli dediği k özellik nötr değere (train ortalaması / referans) çekilir, skor değişimi ölçülür; aynı sayıda rastgele özellik çekmekle karşılaştırılır. SHAP'ın önemli dediği özellikler skoru rastgelelerden belirgin şekilde daha çok değiştiriyorsa açıklama faithful sayılır. Gerekçe: açıklamanın gerçekten skoru belirleyen özellikleri gösterip göstermediğini doğrudan test ediyor; etiket gerektirmiyor.
+3. **Permutation importance (yöntemler arası uyum, ek; proposal'da yok).** Test setinde her özellik hastalar arasında karıştırılır, ROC-AUC düşüşü ölçülür; çıkan global sıralama SHAP'ın global sıralamasıyla karşılaştırılır (ör. ilk 10'daki örtüşme, sıra korelasyonu). Uyum açıklamalara güveni artırır; çelişki raporda tartışılır ("disagreement problem", Krishna et al. 2022).
+- **Not:** model doğrusal olduğu için SHAP değerleri büyük ölçüde katsayılardan hesaplanabiliyor; "SHAP modele sadık mı" sorusunun cevabı neredeyse kesin evet. Bu yüzden deletion ve permutation sonuçları, özellikle ilişkili özellikler ve one-hot grupları açısından yorumlanmalı. Katsayı karşılaştırması ve kararlılık testi (bootstrap ile yeniden eğitim) isteğe bağlı ek olarak kalıyor.
 
 ---
 
