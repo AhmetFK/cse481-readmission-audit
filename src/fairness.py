@@ -142,24 +142,39 @@ def plot_recall(pred: pd.DataFrame, flag: str = MAIN_FLAG, ax=None):
     return ax
 
 
-def plot_reliability(pred: pd.DataFrame, ax=None):
-    """Reliability curve per group (quantile bins; 5 bins for small cells, dashed)."""
+def plot_reliability(pred: pd.DataFrame, ax=None, lim: float = 0.3):
+    """Reliability curve per group (quantile bins; 5 bins for small cells, dashed).
+
+    Race is split into two panels so the noisy small groups do not hide the
+    two large ones: AfricanAmerican vs Caucasian, then the small groups with
+    the pooled line (Asian+Hispanic+Other). All 6 groups are still shown.
+    """
+    panels = [("race: large groups", "race", ["AfricanAmerican", "Caucasian"]),
+              ("race: small groups", "race", ["Asian", "Hispanic", "Other", "Unknown"]),
+              ("gender", "gender", ORDER["gender"]),
+              ("age band", "age_band", ORDER["age_band"])]
     if ax is None:
-        _, ax = plt.subplots(1, len(ATTRS), figsize=(13, 4), sharey=True)
-    for a, attr in zip(ax, ATTRS):
-        for grp in ORDER[attr]:
-            d = pred[pred[attr] == grp]
+        _, ax = plt.subplots(1, len(panels), figsize=(16, 4.2), sharey=True)
+    pooled = pred["race"].replace(POOLED_RACE)
+    markers = ["o", "s", "^", "D", "v"]
+    for a, (title, attr, groups) in zip(ax, panels):
+        curves = [(g, pred[pred[attr] == g]) for g in groups]
+        if title == "race: small groups":
+            curves.append((POOLED_LABEL, pred[pooled == POOLED_LABEL]))
+        for i, (grp, d) in enumerate(curves):
             small = d["y"].sum() < SMALL_CELL
             frac, mean_p = calibration_curve(d["y"], d["score"],
                                              n_bins=5 if small else 10, strategy="quantile")
-            a.plot(mean_p, frac, marker="o", ms=3, ls="--" if small else "-",
-                   lw=1 if small else 1.8, label=grp + (" (small)" if small else ""))
-        lim = 0.4
+            is_pooled = grp == POOLED_LABEL
+            a.plot(mean_p, frac, marker=markers[i % len(markers)], ms=4,
+                   ls="--" if small else "-", lw=2.2 if is_pooled else (1 if small else 1.8),
+                   color="black" if is_pooled else None, alpha=0.6 if small else 1,
+                   label=grp + (f" (small, n_pos={int(d['y'].sum())})" if small else ""))
         a.plot([0, lim], [0, lim], c="grey", lw=1, ls=":")
         a.set_xlim(0, lim); a.set_ylim(0, lim)
         a.set_xticks(np.arange(0, lim + 0.01, 0.1))
-        a.set_title(attr); a.set_xlabel("mean predicted risk (bin)")
-        a.legend(fontsize=7)
+        a.set_title(title); a.set_xlabel("mean predicted risk (bin)")
+        a.legend(fontsize=7, loc="upper left")
     ax[0].set_ylabel("observed readmission rate <30 days")
     return ax
 
