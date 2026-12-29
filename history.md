@@ -22,6 +22,7 @@ python -m src.bootstrap  # adım 4: hasta bazında bootstrap %95 aralıkları (4
 ```
 `notebooks/04_ci_intersectional.ipynb`: adım 4a ve 4b tabloları ve figürleri (önce `src.model` çalışmış olmalı).
 `python -m src.first_only` / `notebooks/05_first_only.ipynb`: adım 4c, yalnızca ilk yatış varyantını eğitir ve ana modelle karşılaştırır (önce `src.model` çalışmış olmalı).
+`python -m src.reweighing`: adım 5b, reweighing ile modeli yeniden eğitir, `data/test_predictions_reweighed.csv` yazar (sonuçları da `notebooks/06_mitigation.ipynb` 2. bölümde).
 `python -m src.mitigation` / `notebooks/06_mitigation.ipynb`: adım 5a, grup bazlı eşikler (ThresholdOptimizer + kapasite sabit %20); val ve test tahminlerini okur, model yeniden eğitilmez (önce `src.model` çalışmış olmalı).
 `notebooks/03_fairness.ipynb`: adım 3 tabloları ve figürleri (önce `src.model` çalışmış olmalı; notebook 02 de aynı dosyayı üretir).
 Notebook'lar: `notebooks/01_data_split.ipynb` (adım 1: her filtreden sonra kalan satır/hasta, hasta başına yatış, split ve sızıntı kontrolü, grup boyutları), `notebooks/02_baseline_model.ipynb` (adım 2 çıktıları ve grafikleri).
@@ -136,6 +137,8 @@ Kod: `src/model.py`. Notebook: `notebooks/02_baseline_model.ipynb`. Grafik: `fig
 ## Adım 3: İlk fairness sonuçları (29 Kasım 2026, tamamlandı)
 
 Kod: `src/fairness.py` (`python -m src.fairness`). Notebook: `notebooks/03_fairness.ipynb`. Figürler: `figures/step3_recall_by_group.png`, `figures/step3_reliability.png`.
+
+**Figür güncellemesi (29 Aralık):** `step3_reliability.png`'de ırk paneli ikiye ayrıldı: büyük gruplar (AA, Caucasian) ve küçük gruplar (Asian, Hispanic, Other, Unknown) + Pooled (Asian+Hispanic+Other) çizgisi; eksenler 0–0,3'e daraltıldı, her gruba ayrı işaret verildi. Gerekçe: tek panelde 6 çizgi üst üste biniyordu ve küçük grupların zikzakları büyük grupları okunmaz yapıyordu. Tüm 6 grup yine gösteriliyor (grup kullanım kuralı korunur); veriler ve sonuçlar değişmedi. `progress_check.ipynb` teslim edilmiş haliyle bırakıldı (yeniden çalıştırılmadı).
 
 Girdi: adım 2'nin kaydettiği `data/test_predictions.csv`. Model yeniden eğitilmiyor, test seti yeniden skorlanmıyor. Aynı fonksiyonlar 4–5. haftada mitigation öncesi/sonrası karşılaştırması için kullanılacak.
 
@@ -454,6 +457,41 @@ Grup recall'u (baseline → ThresholdOptimizer → kapasite sabit): AA 0,371 →
 4. **Kesişimsel fark kaldı.** Eşikler yalnızca ırka göre; kadınlarda AA − Caucasian farkı iki sürümde de duruyor (hatta biraz büyüdü). Grup bazlı eşik, kullanılmayan bir alt grubun (ırk × cinsiyet) farkını düzeltmez.
 5. **Kalibrasyon değişmedi**, çünkü skorlar aynı; Kleinberg trade-off'u (A7) asıl reweighing'de (skor değişir) incelenecek.
 6. **Karar anında ırk kullanımı:** iki sürüm de karar anında hastanın ırkını kullanıyor; ThresholdOptimizer ayrıca aynı skorlu iki hastaya rastgele farklı karar verebiliyor. Hukuki ve klinik sorunları raporda tartışılacak (proposal bölüm 5; EU AI Act ve KVKK için `docs/governance.md`).
+
+---
+
+## Adım 5b: Reweighing, A5 (29 Aralık 2026, tamamlandı)
+
+Kod: `src/reweighing.py` (`python -m src.reweighing`). Notebook: `notebooks/06_mitigation.ipynb`, 2. bölüm. Çıktı: `data/test_predictions_reweighed.csv`. Figür: `figures/step5_reweighing_reliability.png`. Proposal iş planında Ahmet'in işi; Ahmet izin verdiği için Buse yaptı, Ahmet gözden geçirecek. **Ana model ve `data/test_predictions.csv` değişmedi.**
+
+**Uygulama kararları:**
+- **Ağırlık:** `w(g, y) = P(g)·P(y) / P(g, y)` (Kamiran & Calders 2012), yalnızca train'de hesaplandı. Gerekçe: proposal'daki yöntem; test/val bilgisi eğitime sızmaz.
+- **Gruplar: 4 grup (`race_pooled`).** Adım 3 "grup kullanım kuralı". Irk yalnızca ağırlık için kullanıldı, model girdisi değil (fairness through unawareness korunur).
+- **Aynı split, seed ve pipeline.** Ölçekleyici ve one-hot encoder ağırlıksız fit edildi; ağırlık yalnızca lojistik regresyona verildi (`clf__sample_weight`). Gerekçe: karşılaştırmada değişen tek şey ağırlık olsun.
+- **Eşik yine val'de "en riskli %20"** (K2): kapasite korunur.
+- **Kontrol:** tüm ağırlıklar 1 iken yeniden eğitim Adım 2'nin test skorlarını birebir üretti (en büyük fark 0,0).
+
+**Ağırlıklar (train):**
+
+| Grup | Train'de tekrar yatış oranı | w(y=0) | w(y=1) |
+|---|---|---|---|
+| AA | 0,118 | 1,004 | 0,968 |
+| Caucasian | 0,115 | 1,001 | 0,991 |
+| Pooled | 0,096 | 0,981 | 1,183 |
+| Unknown | 0,082 | 0,965 | 1,392 |
+
+**Test sonuçları (%20, %95 CI):**
+- ROC-AUC 0,663, PR-AUC 0,220, Brier 0,097, recall 0,384: üç basamağa kadar aynı. Precision 0,222 → 0,221; işaretlenen 3.905 → 3.929.
+- 19.867 karardan yalnızca **110'u değişti** (67 yeni işaret, 43 kaldırıldı; 87'si Caucasian, 17'si AA). Skorların korelasyonu 0,9994.
+- AA − Caucasian recall farkı −0,024 → −0,019 [−0,080, 0,043]; kadınlarda AA − Caucasian −0,082 → **−0,087 [−0,168, −0,005]**; Pooled − Caucasian −0,110 → **−0,122 [−0,235, −0,009]**; F − M 0,025; 60+ − 30-60 0,033.
+- Grup içi kalibrasyon farkı (`calib_gap`) hiçbir grupta değişmedi; AA kadınlardaki fazla tahmin 0,013 [0,003, 0,025] olarak kaldı.
+
+**Yorum:**
+1. **Reweighing burada neredeyse hiçbir şey değiştirmedi.** Yöntem, eğitim verisinde etiketi gruptan bağımsız yapar, yani grupların tekrar yatış oranlarını eşitler. AA ve Caucasian'ın oranları zaten neredeyse aynı (0,118 ve 0,115), bu yüzden ağırlıklar ≈ 1. Düzeltecek bir şey yok.
+2. **Küçük gruplar daha büyük ağırlık aldı ama etkisi olmadı**, çünkü ırk model girdisi değil: model bu gruplara ancak vekil (proxy) özellikler üzerinden tepki verebilir; gruplar da küçük. Pooled farkının 0'ı dışlaması, 88 pozitifli bir grupta birkaç kararın değişmesinin etkisi; mitigation'ın bir sonucu olarak yorumlanmamalı.
+3. **Yöntem ile metrik uyuşmuyor:** reweighing etiket–grup bağımsızlığını hedefler (demographic parity'ye yakın); bizim ana metriğimiz equal opportunity (recall farkı). Taban oranlar zaten eşitse bu yöntem recall farkına dokunmaz. Raporda önemli bir ders olarak yazılacak.
+4. **Kleinberg trade-off'u görülmedi**, çünkü skorlar neredeyse değişmedi; kalibrasyon bozulmadı ama adalet de iyileşmedi.
+5. **Üç yöntemin ortak sonucu (A7'ye girdi):** hiçbiri AA − Caucasian farkını ya da kadınlardaki farkı kapatmadı. ThresholdOptimizer yalnızca kapasiteyi iki katına çıkararak tüm recall'ları yükseltti. Test'teki tek-özellik farklarının çoğu gürültü düzeyinde; kesişimsel fark ise yalnızca ırka göre çalışan yöntemlerin göremediği bir alt grupta.
 
 ---
 
