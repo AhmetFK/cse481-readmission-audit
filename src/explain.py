@@ -57,7 +57,9 @@ def fit_main_model() -> dict:
     diff = np.abs(model.predict_proba(X_test)[:, 1] - pred["score"].to_numpy()).max()
     assert diff < 1e-6, f"refitted model differs from the saved scores by {diff}"
     return {"model": model, "X_train": X_train, "X_test": X_test.reset_index(drop=True),
-            "pred": pred, "max_score_diff": diff}
+            "pred": pred, "max_score_diff": diff,
+            # all rows, used by the membership-inference test (src/privacy.py)
+            "df": df, "X": X, "y": y, "idx": idx, "groups": data.make_groups(df)}
 
 
 def _encode(model, X: pd.DataFrame) -> np.ndarray:

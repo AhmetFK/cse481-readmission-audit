@@ -12,7 +12,7 @@ Bu plan proposal'ın (bölüm 2, 5, 6) ve ders proje tanımının (final rapor b
 | 3 | İlk grup metrikleri, taslak model card, değerlendirme, progress memo | Buse / Ahmet | ✅ bitti (Adım 3) |
 | 4 (30 Kas–6 Ara) | Tam fairness audit + kesişimsel görünüm / Bootstrap CI | Buse / Ahmet | ✅ bitti (Adım 4a–4c: CI, kesişim, küçük hücre kararı, ilk yatış; A1–A4) |
 | 5 (7–13 Ara) | Threshold mitigation + trade-off grafikleri / Reweighing + önce-sonra tabloları | Buse / Ahmet | 🟡 (A5 ve A6 bitti, 29 Aralık; A7 tartışması rapora yazılacak) |
-| 6 (14–20 Ara) | Datasheet + membership inference / SHAP + faithfulness | Buse / Ahmet | 🟡 datasheet taslağı hazır; SHAP ve faithfulness bitti (30 Aralık); membership inference yok |
+| 6 (14–20 Ara) | Datasheet + membership inference / SHAP + faithfulness | Buse / Ahmet | 🟡 datasheet taslağı hazır; SHAP ve faithfulness bitti (30 Aralık); membership inference bitti (2 Ocak) |
 | 7 (21–27 Ara) | EU AI Act sınıfı + impact assessment / KVKK + paydaş–zarar matrisi | Buse / Ahmet | 🟡 EU AI Act + impact assessment taslağı hazır; KVKK ve paydaş–zarar matrisi yok |
 | 8 (28 Ara–3 Oca) | Rapor 1, 4, 7, 8 / Rapor 2–3, 5–6 + README | Buse / Ahmet | ❌ |
 | 9 (4–8 Oca) | Düzenleme, figürler / Tüm kodu README'den yeniden çalıştırma | Buse / Ahmet | ❌ |
@@ -53,11 +53,11 @@ Kod gerektirmeyen işler (datasheet, EU AI Act, KVKK, paydaş–zarar matrisi) k
 - [x] **B1. SHAP** (Ahmet). ✅ 30 Aralık: `src/explain.py`, `notebooks/07_explanations.ipynb`, sonuçlar history.md Adım 6a (Buse gözden geçirecek). Eski tanım: Global (ortalama |SHAP|, katsayılarla karşılaştırma) ve yerel (örnek hastalar: bir doğru pozitif, bir kaçırılan pozitif, mümkünse farklı gruplardan). `requirements.txt`'ye `shap` eklenecek.
 - [x] **B2. Faithfulness kontrolü** (Ahmet). ✅ 30 Aralık, sonuçlar history.md Adım 6a. Eski tanım: Açıklamaların modeli gerçekten yansıtıp yansıtmadığı. Yöntem kararlaştırıldı (K5): deletion testi + permutation importance ile SHAP sıralamasının karşılaştırılması.
 - [x] **B3. Datasheet** (22 Aralık, taslak: `docs/datasheet.md`; iki "To check" maddesi Strack et al. 2014'ten doğrulanacak). Eski tanım: Gebru et al. başlıkları, ek (appendix) olarak.
-- [ ] **B4. Model card'ı tamamla** (Buse). 🟡 CI, kesişimsel gruplar, pooled grup, EU AI Act özeti ve first-only yazıldı (29 Aralık). Mitigation da yazıldı (29 Aralık). Açıklamalar yazıldı (30 Aralık). Kalan TODO: MIA.
+- [x] **B4. Model card'ı tamamla** (Buse). 🟡 CI, kesişimsel gruplar, pooled grup, EU AI Act özeti ve first-only yazıldı (29 Aralık). Mitigation da yazıldı (29 Aralık). Açıklamalar yazıldı (30 Aralık). MIA yazıldı (2 Ocak). Kalan: son okuma.
 
 ### C. Privacy testi (rapor bölüm 6, 10 puan)
 
-- [ ] **C1. Membership inference** (Buse). Yalnızca kendi modelimize. Train vs. test kayıtları üzerinde saldırı, sonuç AUC/advantage olarak. LR basit ve düzenlileştirilmiş bir model, sonucun şansa yakın çıkması muhtemel; bu da raporlanabilir bir bulgu. Grup bazında da bakılabilir (küçük gruplar daha açık mı?).
+- [x] **C1. Membership inference** (Buse). ✅ 2 Ocak: `src/privacy.py`, `notebooks/08_privacy.ipynb`, sonuçlar history.md Adım 6b (Ahmet gözden geçirecek). Eski tanım: Yalnızca kendi modelimize. Train vs. test kayıtları üzerinde saldırı, sonuç AUC/advantage olarak. LR basit ve düzenlileştirilmiş bir model, sonucun şansa yakın çıkması muhtemel; bu da raporlanabilir bir bulgu. Grup bazında da bakılabilir (küçük gruplar daha açık mı?).
 
 ### D. Yönetişim (rapor bölüm 7, 10 puan)
 
@@ -79,7 +79,7 @@ Kod gerektirmeyen işler (datasheet, EU AI Act, KVKK, paydaş–zarar matrisi) k
 ### Teknik ön işler
 
 - [x] **T1.** Val tahminleri + gruplar `data/val_predictions.csv`'ye kaydediliyor (22 Aralık), `fairness.load_predictions("val")` ile okunur. Not: reweighing modeli yeniden eğitir; aynı split ve seed kullanılmalı.
-- [ ] **T2.** Her yeni adım için ince notebook: `04_ci_intersectional` (hazır), `05_first_only` (hazır), `06_mitigation` (hazır), `07_explanations` (hazır), `08_privacy` (kurulum hücresiyle başlar; `07_explain_privacy` ikiye ayrıldı, aynı dosyada iki kişi çalışmasın diye).
+- [ ] **T2.** Her yeni adım için ince notebook: `04_ci_intersectional` (hazır), `05_first_only` (hazır), `06_mitigation` (hazır), `07_explanations` (hazır), `08_privacy` (hazır; kurulum hücresiyle başlar; `07_explain_privacy` ikiye ayrıldı, aynı dosyada iki kişi çalışmasın diye).
 
 ---
 

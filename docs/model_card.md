@@ -1,12 +1,12 @@
 # Model Card (draft) — 30-Day Readmission Risk Score for Diabetic Inpatients
 
-*Draft, updated 30 December 2026 with the explanations (SHAP, faithfulness), and on 29 December with the week-4 results (confidence intervals, intersectional groups, first-encounter-only check) and the mitigation results (group thresholds, reweighing). Structure follows Mitchell et al. (2019), "Model Cards for Model Reporting". Sections marked **TODO** are completed in later weeks.*
+*Draft, updated 2 January 2027 with the membership-inference test, on 30 December 2026 with the explanations (SHAP, faithfulness), and on 29 December with the week-4 results (confidence intervals, intersectional groups, first-encounter-only check) and the mitigation results (group thresholds, reweighing). Structure follows Mitchell et al. (2019), "Model Cards for Model Reporting". Sections marked **TODO** are completed in later weeks.*
 
 ## 1. Model details
 - **Developed by:** Buse Koca and Ahmet Faruk Kemal Keskinsoy, CSE 481 (Responsible AI), Gebze Technical University, Fall 2026. Built for a course audit, not for clinical use.
 - **Model:** logistic regression (scikit-learn, L2 penalty, `max_iter=1000`, seed 42) inside a pipeline: `StandardScaler` for 9 numeric columns, `OneHotEncoder(min_frequency=100, handle_unknown="infrequent_if_exist")` for 33 categorical columns → 175 inputs. All preprocessing is fitted on the training split only.
 - **Output:** a score in [0, 1], read as the probability of readmission within 30 days. **Decision rule:** flag the riskiest 20% of patients; the cut-off (0.1424) was chosen on the validation split.
-- **Code:** `src/data.py`, `src/split.py`, `src/model.py`, `src/fairness.py`, `src/bootstrap.py`, `src/first_only.py`; notebooks 01–05.
+- **Code:** `src/data.py`, `src/split.py`, `src/model.py`, `src/fairness.py`, `src/bootstrap.py`, `src/first_only.py`, `src/mitigation.py`, `src/reweighing.py`, `src/explain.py`, `src/privacy.py`; notebooks 01–08.
 
 ## 2. Intended use
 - **Primary use (hypothetical):** at discharge, help care managers and discharge nurses decide which diabetic inpatients get limited follow-up resources (a phone call, a home visit, a transitional-care place).
@@ -15,7 +15,7 @@
 - **Out of scope:**
   - use outside the population it was trained on (US hospitals, 1999–2008), e.g. directly in a Turkish hospital, without re-validation;
   - non-diabetic patients, outpatients, or patients discharged to hospice;
-  - any decision about insurance, cost or eligibility;
+  - any decision about insurance coverage, billing, or access to care other than the follow-up programme;
   - reading the score as a diagnosis.
 
 ## 3. Factors
@@ -130,7 +130,7 @@ At the level of single attributes no recall gap is clear, and all calibration-ga
 - **Quality-of-service harm:** small groups (Asian, Other, Unknown race, age <30) have very few positives; their scores are less reliable and the audit cannot measure them well.
 - **Label bias (social-system harm):** readmission is only seen if it happened in one of the 130 participating hospitals, so the label partly measures contact with care, not only need (cf. Obermeyer et al., 2019).
 - **Sensitive data:** race and health data are special-category personal data under KVKK art. 6; a real deployment needs a legal basis and safeguards. **EU AI Act:** high-risk (Art. 6(2), Annex III point 5(a)) for a public-hospital deployment; required controls and a draft impact assessment in `docs/governance.md`.
-- **Privacy:** **TODO (week 6):** membership-inference test on our own model.
+- **Privacy:** membership-inference test on our own model (`src/privacy.py`, notebook 08). Neither attack does measurably better than guessing: loss attack AUC 0.504 [0.498, 0.510], LiRA with 64 shadow models AUC 0.505 [0.500, 0.509]; at a 1% false positive rate LiRA finds 1.0% of the members. The same LiRA code succeeds on a model overfitted on purpose (AUC 0.589 [0.560, 0.619]). No group stands out, but intervals for small groups are wide. This is not a privacy guarantee: an attacker with access to the coefficients, attribute inference and re-identification were not tested.
 
 ## 8. Caveats and recommendations
 - Modest discrimination (ROC-AUC ≈ 0.66): flagging 20% of patients still misses about 62% of the patients who are readmitted.
