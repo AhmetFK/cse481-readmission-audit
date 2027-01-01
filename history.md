@@ -507,7 +507,7 @@ Proposal "membership-inference test ... run only on our own model" diyor, yönte
 4. **Ölçüler:** saldırı AUC'si, advantage (TPR − FPR) ve **düşük yanlış alarm oranında yakalanan üye oranı** (TPR @ FPR %1 ve %0,1; Carlini et al.'ın önerdiği ölçü).
 5. **Grup bazında:** raporlama kuralına göre 6 race grubu + Pooled ek satırı, gender ve yaş bandı; küçük gruplar daha açık olabilir. Küçük hücreler yine işaretli.
 6. **Beklenti (önceden yazılıyor):** model basit (175 girdi), veri büyük, train ve test ROC-AUC neredeyse aynı (0,669 / 0,663); saldırıların şansa (AUC ≈ 0,5) yakın çıkması bekleniyor.
-7. **Ek robustness kanıtı (rapor bölüm 6):** Adım 4c'deki ilk-yatış sonucu bir **dağılım kayması (distribution shift)** testi olarak da yorumlanacak: başka bir hasta kitlesinde ROC-AUC 0,663 → 0,637, yaş recall farkı 0,024 → 0,199. Yeni analiz değil, var olan sonucun ek yorumu; proposal'a aykırı değil.
+7. **Ek robustness kanıtı (rapor bölüm 6):** Adım 4c'deki ilk-yatış sonucu bir **dağılım kayması (distribution shift)** testi olarak da yorumlanacak: aynı model yalnızca ilk yatışlarda (A → B) ROC-AUC 0,663 → 0,637, yaş recall farkı (60+ − 30–60, %20 eşiği) 0,024 → 0,109 [0,056, 0,160]. Not: eşik sabit kaldığı için B'de yatışların yalnızca %10'u işaretleniyor. (Düzeltme, 2 Ocak 2027: önceden 0,199 yazıyordu; o değer yeniden eğitilen C modeline ait.) Yeni analiz değil, var olan sonucun ek yorumu; proposal'a aykırı değil.
 8. **Test edilemeyenler (bölüm 8'e):** zaman kayması (veride tarih yok), hastane kayması (hastane kimliği yok), Türkiye verisine taşıma (veri yok).
 
 ---

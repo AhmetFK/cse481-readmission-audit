@@ -135,7 +135,7 @@ At the level of single attributes no recall gap is clear, and all calibration-ga
 ## 8. Caveats and recommendations
 - Modest discrimination (ROC-AUC ≈ 0.66): flagging 20% of patients still misses about 62% of the patients who are readmitted.
 - The data are old (1999–2008) and from the US; coding, care practice and populations differ today and in Turkey.
-- One patient can have several encounters; the model uses all encounters except death/hospice. On first encounters only (Strack et al.), performance is lower (ROC-AUC 0.637) and the age recall gap is much larger (0.199); see Section 6. "First encounter" assumes that a smaller `encounter_id` means an earlier visit, because the data have no dates.
+- One patient can have several encounters; the model uses all encounters except death/hospice. When the model is trained and tested on first encounters only (Strack et al.), performance is lower (ROC-AUC 0.633) and the age recall gap is much larger (0.199); see Section 6. "First encounter" assumes that a smaller `encounter_id` means an earlier visit, because the data have no dates.
 - Several gaps have intervals that only just include or exclude 0; with a larger test set the conclusions could change.
 - The 20% flag rate is a capacity assumption, not a clinical finding; results at 10% and 30% are reported.
 - Recommendation for any real use: local re-validation, per-group monitoring of recall and calibration, and a human in the loop.
