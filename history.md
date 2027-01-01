@@ -507,7 +507,7 @@ Proposal "membership-inference test ... run only on our own model" diyor, yönte
 4. **Ölçüler:** saldırı AUC'si, advantage (TPR − FPR) ve **düşük yanlış alarm oranında yakalanan üye oranı** (TPR @ FPR %1 ve %0,1; Carlini et al.'ın önerdiği ölçü).
 5. **Grup bazında:** raporlama kuralına göre 6 race grubu + Pooled ek satırı, gender ve yaş bandı; küçük gruplar daha açık olabilir. Küçük hücreler yine işaretli.
 6. **Beklenti (önceden yazılıyor):** model basit (175 girdi), veri büyük, train ve test ROC-AUC neredeyse aynı (0,669 / 0,663); saldırıların şansa (AUC ≈ 0,5) yakın çıkması bekleniyor.
-7. **Ek robustness kanıtı (rapor bölüm 6):** Adım 4c'deki ilk-yatış sonucu bir **dağılım kayması (distribution shift)** testi olarak da yorumlanacak: başka bir hasta kitlesinde ROC-AUC 0,663 → 0,637, yaş recall farkı 0,024 → 0,199. Yeni analiz değil, var olan sonucun ek yorumu; proposal'a aykırı değil.
+7. **Ek robustness kanıtı (rapor bölüm 6):** Adım 4c'deki ilk-yatış sonucu bir **dağılım kayması (distribution shift)** testi olarak da yorumlanacak: aynı model yalnızca ilk yatışlarda (A → B) ROC-AUC 0,663 → 0,637, yaş recall farkı (60+ − 30–60, %20 eşiği) 0,024 → 0,109 [0,056, 0,160]. Not: eşik sabit kaldığı için B'de yatışların yalnızca %10'u işaretleniyor. (Düzeltme, 2 Ocak 2027: önceden 0,199 yazıyordu; o değer yeniden eğitilen C modeline ait.) Yeni analiz değil, var olan sonucun ek yorumu; proposal'a aykırı değil.
 8. **Test edilemeyenler (bölüm 8'e):** zaman kayması (veride tarih yok), hastane kayması (hastane kimliği yok), Türkiye verisine taşıma (veri yok).
 
 ---
@@ -564,6 +564,41 @@ Kod: `src/explain.py` (`python -m src.explain`). Notebook: `notebooks/07_explana
 - **`payer_code`:** skoru oynatan 3. özellik ama tahmine katkısı çok küçük. En büyük kategorisi "Unknown" (eksik veri) riski artırıyor. İdari bir alan klinik bir neden gibi görünüyor.
 - **Kadınlarda AA − Caucasian (tekrar yatanlar):** ortalama log-odds farkı −0,077 [−0,192, 0,034], aralık 0'ı içeriyor. En büyük pay `discharge_disposition_id`: −0,064 [−0,118, −0,006]. AA kadınlar daha sık eve (%66'ya karşı %54), daha az bakım tesisine (SNF; %10'a karşı %18) taburcu ediliyor; model "eve" kodunu düşük risk okuyor. Taburcu yeri kısmen bakıma erişimi yansıtıyorsa skor, az erişimi düşük risk olarak ölçüyor olabilir. **Bu bir hipotez, neden değil**; çok sayıda özellik karşılaştırıldı.
 - **Sadık olması doğru olması demek değil:** SHAP modeli açıklar, hastalığı değil; ROC-AUC 0,663.
+
+---
+
+## Adım 6b: Membership inference, C1 (2 Ocak 2027, tamamlandı; Ahmet gözden geçirecek)
+
+Kod: `src/privacy.py` (`python -m src.privacy`). Notebook: `notebooks/08_privacy.ipynb`. Figür: `figures/step6_membership.png`. Çıktı: `data/membership_scores.csv`. Yöntem: K4 (yukarıda). **Ana model, eşik ve kaydedilen tahminler değişmedi.**
+
+**K4'e ek kararlar (Buse kabul etti, 2 Ocak; proposal'da yok):**
+1. **Gölge model havuzu: train + val + test hastaları.** Yarısı verinin %50'si eder ve ana modelin eğitim boyutuna (%60) yakındır; yalnızca train + test olsaydı %40'ta kalırdı. Saldırı yalnızca train ve test yatışlarında ölçülüyor.
+2. **16 yerine 64 gölge model.** Her hasta tam 32 modelde eğitimde, 32'sinde değil. 16 modelde hasta başına 8 + 8 skor gürültülü kalırdı.
+3. **Birim yatış, %95 aralıklar hasta bazında bootstrap** (1.000 tekrar; üye ve üye olmayan hastalar ayrı ayrı çekiliyor).
+4. **TPR @ FPR %0,1 yalnızca genel sonuçta** (testte yaklaşık 20 yatış). Gruplarda FPR %1, küçük hücrelerde yalnızca AUC.
+
+**Uygulama ayrıntıları:**
+- **Advantage önceden sabit eşikte** ölçülüyor (loss: ortalama eğitim kaybı, Yeom et al.; LiRA: log olabilirlik oranı 0). En iyi eşik aynı veride seçilseydi advantage şansla bile hep 0'dan büyük çıkardı.
+- **LiRA'da yatış başına tek varyans** (eğitimde / değil ortak); 32'şer değerden iki ayrı varyans tahmininden daha kararlı.
+- **Pozitif kontrol (K4'te yok, ek):** aynı kod, bilerek ezberletilmiş bir modele (2.000 hasta, neredeyse düzenlileştirmesiz) uygulanıyor. Orada da 0,5 çıksaydı ana sonuç hiçbir şey kanıtlamazdı.
+
+**Sonuçlar:**
+
+| | Ana model, loss | Ana model, LiRA | Kontrol, loss | Kontrol, LiRA | Şans |
+|---|---|---|---|---|---|
+| AUC | 0,504 [0,498, 0,510] | 0,505 [0,500, 0,509] | 0,518 [0,490, 0,544] | **0,589 [0,560, 0,619]** | 0,5 |
+| Advantage | 0,001 [−0,006, 0,009] | 0,006 [−0,003, 0,014] | 0,020 [−0,022, 0,060] | **0,098 [0,051, 0,144]** | 0 |
+| TPR @ FPR %1 | 0,010 [0,008, 0,012] | 0,010 [0,009, 0,012] | 0,008 [0,002, 0,015] | **0,087 [0,044, 0,125]** | 0,01 |
+| TPR @ FPR %0,1 | 0,001 [0,001, 0,002] | 0,001 [0,001, 0,002] | 0,001 [0,000, 0,004] | **0,014 [0,007, 0,050]** | 0,001 |
+
+Kalın: aralık şans değerini içermiyor. Üye 59.605, üye olmayan 19.867 yatış.
+
+**Yorum:**
+- **Ana modelde ölçülebilir bir sızıntı yok;** bütün aralıklar şans değerini içeriyor. LiRA AUC'sinin alt sınırı 0,4996, yani sınırda; ama aralığın üst ucu (0,509) bile pratikte çok küçük. K4'teki beklentiyle uyumlu.
+- **Basit saldırı kontrolde de başarısız.** Yalnızca onu kullansaydık "risk yok" demek zayıf kanıt olurdu; LiRA eklemenin gerekçesi doğrulandı.
+- **Gruplar:** hiçbir grup öne çıkmıyor. Küçük gruplarda aralıklar geniş (Asian, LiRA 0,483 [0,415, 0,546]); orada yalnızca güçlü bir sızıntı dışlanabiliyor. "Küçük gruplar daha güvenli" denemez.
+- **Saldırgan varsayımı:** hastanın kaydını ve gerçek sonucunu biliyor, benzer veriye sahip.
+- **Kısıtlar (bölüm 8'e):** bu bir gizlilik garantisi değil. Katsayıları gören saldırgan, attribute inference ve yeniden kimliklendirme test edilmedi. Tek eğitilmiş model var; aralıklar eğitim rastgeleliğini içermiyor.
 
 ---
 
