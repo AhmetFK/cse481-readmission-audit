@@ -22,6 +22,7 @@ python -m src.bootstrap  # adım 4: hasta bazında bootstrap %95 aralıkları (4
 ```
 `notebooks/04_ci_intersectional.ipynb`: adım 4a ve 4b tabloları ve figürleri (önce `src.model` çalışmış olmalı).
 `python -m src.first_only` / `notebooks/05_first_only.ipynb`: adım 4c, yalnızca ilk yatış varyantını eğitir ve ana modelle karşılaştırır (önce `src.model` çalışmış olmalı).
+`python -m src.explain` / `notebooks/07_explanations.ipynb`: adım 6a, SHAP ve faithfulness testleri (önce `src.model` çalışmış olmalı).
 `python -m src.reweighing`: adım 5b, reweighing ile modeli yeniden eğitir, `data/test_predictions_reweighed.csv` yazar (sonuçları da `notebooks/06_mitigation.ipynb` 2. bölümde).
 `python -m src.mitigation` / `notebooks/06_mitigation.ipynb`: adım 5a, grup bazlı eşikler (ThresholdOptimizer + kapasite sabit %20); val ve test tahminlerini okur, model yeniden eğitilmez (önce `src.model` çalışmış olmalı).
 `notebooks/03_fairness.ipynb`: adım 3 tabloları ve figürleri (önce `src.model` çalışmış olmalı; notebook 02 de aynı dosyayı üretir).
@@ -520,6 +521,49 @@ Proposal (iş planı 6. hafta, Ahmet): "SHAP explanations; faithfulness check". 
 2. **Deletion testi (asıl faithfulness testi).** Her örnek hastada SHAP'ın o hasta için en önemli dediği k özellik nötr değere (train ortalaması / referans) çekilir, skor değişimi ölçülür; aynı sayıda rastgele özellik çekmekle karşılaştırılır. SHAP'ın önemli dediği özellikler skoru rastgelelerden belirgin şekilde daha çok değiştiriyorsa açıklama faithful sayılır. Gerekçe: açıklamanın gerçekten skoru belirleyen özellikleri gösterip göstermediğini doğrudan test ediyor; etiket gerektirmiyor.
 3. **Permutation importance (yöntemler arası uyum, ek; proposal'da yok).** Test setinde her özellik hastalar arasında karıştırılır, ROC-AUC düşüşü ölçülür; çıkan global sıralama SHAP'ın global sıralamasıyla karşılaştırılır (ör. ilk 10'daki örtüşme, sıra korelasyonu). Uyum açıklamalara güveni artırır; çelişki raporda tartışılır ("disagreement problem", Krishna et al. 2022).
 - **Not:** model doğrusal olduğu için SHAP değerleri büyük ölçüde katsayılardan hesaplanabiliyor; "SHAP modele sadık mı" sorusunun cevabı neredeyse kesin evet. Bu yüzden deletion ve permutation sonuçları, özellikle ilişkili özellikler ve one-hot grupları açısından yorumlanmalı. Katsayı karşılaştırması ve kararlılık testi (bootstrap ile yeniden eğitim) isteğe bağlı ek olarak kalıyor.
+
+---
+
+## Adım 6a: SHAP ve faithfulness, B1–B2 (30 Aralık 2026, tamamlandı; Buse gözden geçirecek)
+
+Kod: `src/explain.py` (`python -m src.explain`). Notebook: `notebooks/07_explanations.ipynb`. Figürler: `figures/step6_shap_global.png`, `step6_shap_local.png`, `step6_deletion.png`. Yöntem: K5 (yukarıda). **Ana model, eşik ve kaydedilen tahminler değişmedi.**
+
+**Uygulama kararları:**
+1. **Model aynı split, seed ve pipeline ile yeniden eğitildi**, çünkü açıklama için modelin kendisi gerekiyor. Test skorları kaydedilenlerle birebir aynı (en büyük fark 0,0; kodda `assert` var).
+2. **SHAP log-odds ölçeğinde**, arka plan train seti. One-hot sütunlar özellik başına toplanıyor. Kontrol: SHAP kütüphanesinin değerleri `katsayı × (değer − train ortalaması)` ile birebir aynı.
+3. **Silme testinde nötr değer: ham veride train medyanı (sayısal) / en sık kategori (kategorik).** K5 "train ortalaması / referans" diyordu. Ortalama kullanılsaydı test döngüsel olurdu: doğrusal modelde skor değişimi tanım gereği SHAP değerinin kendisine eşit çıkar.
+4. **Dört karşılaştırma:** hastaya özel SHAP top-k; herkes için aynı global top-k; nötr olmayan özelliklerden rastgele k; tüm özelliklerden rastgele k. Sonuncusu fazla kolay, çünkü çoğu özellik (verilmeyen ilaçlar) zaten nötr.
+5. **Yerel örnekler elle seçilmedi:** her kategoride skoru kategori medyanına en yakın hasta.
+6. **Ek analiz (proposal'da ve K5'te yok):** kadınlarda AA − Caucasian ortalama log-odds farkının özelliklere ayrılması. Gerekçe: ana bulgumuzu (Adım 4b) açıklamalara bağlıyor.
+
+**Global (test):**
+
+| Özellik | Ort. \|SHAP\| | ROC-AUC düşüşü | SHAP sırası | Permutation sırası |
+|---|---|---|---|---|
+| `number_inpatient` | 0,215 | 0,059 | 1 | 1 |
+| `discharge_disposition_id` | 0,199 | 0,041 | 2 | 2 |
+| `payer_code` | 0,077 | 0,003 | 3 | 8 |
+| `medical_specialty` | 0,077 | 0,006 | 4 | 3 |
+| `diag_1` | 0,072 | 0,003 | 5 | 7 |
+
+İlk 10'da 8 ortak özellik; sıra korelasyonu (Spearman) tüm özelliklerde 0,78, SHAP'ın ilk 10'unda 0,67.
+
+**Silme testi (ortalama |log-odds değişimi|):**
+
+| k | SHAP top-k | Global top-k | Rastgele, nötr olmayan | Rastgele, hepsi | SHAP / rastgele nötr olmayan [%95] |
+|---|---|---|---|---|---|
+| 1 | 0,284 | 0,162 | 0,083 | 0,025 | 3,41 [3,33, 3,49] |
+| 3 | 0,362 | 0,315 | 0,176 | 0,068 | 2,06 [2,02, 2,09] |
+| 5 | 0,379 | 0,331 | 0,241 | 0,102 | 1,57 [1,55, 1,59] |
+| 10 | 0,395 | 0,366 | 0,354 | 0,169 | 1,12 [1,11, 1,13] |
+
+**Yorum:**
+- **SHAP bu modele sadık.** En önemli dediği özellik silinince skor, nötr olmayan rastgele bir özelliğe göre 3,4 kat, global sıralamaya göre 1,75 kat daha çok değişiyor.
+- **k büyüdükçe fark kapanıyor:** hasta başına medyan 12 nötr olmayan özellik var; 10 tanesi silinince rastgele seçim de çoğunu siliyor.
+- **Testin gösterdiği sınır:** yatışların %45'inde SHAP'ın en önemli dediği özellik zaten nötr değerinde (%84'ü `number_inpatient = 0`). SHAP "ortalama hastaya göre" açıklıyor; "tipik hastaya göre" bakınca bu hastada olağandışı bir şey yok. Açıklama referansa bağlı ve kullanıcıya hangi referansın kullanıldığı söylenmeli.
+- **`payer_code`:** skoru oynatan 3. özellik ama tahmine katkısı çok küçük. En büyük kategorisi "Unknown" (eksik veri) riski artırıyor. İdari bir alan klinik bir neden gibi görünüyor.
+- **Kadınlarda AA − Caucasian (tekrar yatanlar):** ortalama log-odds farkı −0,077 [−0,192, 0,034], aralık 0'ı içeriyor. En büyük pay `discharge_disposition_id`: −0,064 [−0,118, −0,006]. AA kadınlar daha sık eve (%66'ya karşı %54), daha az bakım tesisine (SNF; %10'a karşı %18) taburcu ediliyor; model "eve" kodunu düşük risk okuyor. Taburcu yeri kısmen bakıma erişimi yansıtıyorsa skor, az erişimi düşük risk olarak ölçüyor olabilir. **Bu bir hipotez, neden değil**; çok sayıda özellik karşılaştırıldı.
+- **Sadık olması doğru olması demek değil:** SHAP modeli açıklar, hastalığı değil; ROC-AUC 0,663.
 
 ---
 

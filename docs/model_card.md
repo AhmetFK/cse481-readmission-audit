@@ -1,6 +1,6 @@
 # Model Card (draft) — 30-Day Readmission Risk Score for Diabetic Inpatients
 
-*Draft, updated 29 December 2026 with the week-4 results (confidence intervals, intersectional groups, first-encounter-only check) and the mitigation results (group thresholds, reweighing). Structure follows Mitchell et al. (2019), "Model Cards for Model Reporting". Sections marked **TODO** are completed in later weeks.*
+*Draft, updated 30 December 2026 with the explanations (SHAP, faithfulness), and on 29 December with the week-4 results (confidence intervals, intersectional groups, first-encounter-only check) and the mitigation results (group thresholds, reweighing). Structure follows Mitchell et al. (2019), "Model Cards for Model Reporting". Sections marked **TODO** are completed in later weeks.*
 
 ## 1. Model details
 - **Developed by:** Buse Koca and Ahmet Faruk Kemal Keskinsoy, CSE 481 (Responsible AI), Gebze Technical University, Fall 2026. Built for a course audit, not for clinical use.
@@ -119,7 +119,11 @@ At the level of single attributes no recall gap is clear, and all calibration-ga
 
 **Conclusion of the mitigation step:** none of the three versions closes the race gaps or the gap among African American women; the only large recall gain (ThresholdOptimizer) comes from flagging twice as many patients.
 
-**TODO:** global and local explanations with a faithfulness check (week 6).
+**Explanations (SHAP, log-odds; `notebooks/07_explanations.ipynb`):**
+- **Global:** `number_inpatient` (mean |SHAP| 0.215) and `discharge_disposition_id` (0.199) dominate; `payer_code`, `medical_specialty` and `diag_1` follow (0.07–0.08). Permutation importance agrees on the first two and on 8 of the top 10 features, but ranks `payer_code` only 8th (ROC-AUC drop 0.003).
+- **Faithfulness (deletion test):** setting a patient's top SHAP feature to a neutral value changes the log-odds 3.4 times [3.33, 3.49] as much as a random non-neutral feature; the advantage shrinks to 1.12 when 10 features are deleted. The explanations are faithful to the model.
+- **Limits:** SHAP explains a score relative to the *average* training encounter. In 45% of encounters the top feature already has its most typical value (mostly "no earlier inpatient stay"). Some reasons are missing-data codes (e.g. payer unknown). Explanations are not causal.
+- **Gap among women (exploratory):** the largest part of the lower mean score of readmitted African American women comes from the discharge destination (−0.064 [−0.118, −0.006] log-odds): they are sent to a skilled nursing facility less often (10% vs 18%) and home more often. The total difference, −0.077 [−0.192, 0.034], includes 0.
 
 ## 7. Ethical considerations
 - **Allocative harm:** a group with lower recall gets fewer follow-up calls and visits for the same need. The clearest example in our audit is African American women (recall 0.335 vs 0.417 for Caucasian women; see Section 6).

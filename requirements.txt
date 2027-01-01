@@ -3,3 +3,4 @@ pandas
 scikit-learn
 fairlearn
 matplotlib
+shap
