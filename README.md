@@ -26,12 +26,13 @@ Hospitals use readmission risk scores at discharge to decide who gets limited fo
 | Only each patient's first encounter | ROC-AUC drops to 0.633; the 60+ − 30–60 recall gap grows from 0.024 to 0.199 |
 | Group-specific thresholds (fitted on validation) | Fairlearn ThresholdOptimizer doubles the number of flagged patients (recall 0.604, precision 0.174) without closing the race gaps; a capacity-fixed 20% version keeps the gaps almost unchanged (AA − Caucasian −0.038). The gap among women stays in both |
 | Reweighing (Kamiran & Calders) | Almost no effect: only 110 of 19,867 decisions change, gaps and calibration unchanged. The two large groups already have the same readmission rate in training, so the weights are ≈ 1 |
+| Explanations (SHAP) | Earlier inpatient stays and discharge destination dominate. Deleting a patient's top SHAP feature moves the score 3.4 times as much as a random non-neutral one: faithful to the model, but not causal |
 
 Confidence intervals: patient-level bootstrap, 1,000 resamples. Groups with fewer than 50 positives on test are marked as small cells. Full tables, decisions and reasons are in [`history.md`](history.md) (in Turkish).
 
 ## Setup
 
-Tested with Python 3.12.10, numpy 2.5.5, pandas 3.1.1, scikit-learn 1.9.1, fairlearn 0.15.0, matplotlib 3.11.2.
+Tested with Python 3.12.10, numpy 2.5.5, pandas 3.1.1, scikit-learn 1.9.1, fairlearn 0.15.0, matplotlib 3.11.2, shap 0.54.1.
 
 ```bash
 git clone https://github.com/AhmetFK/cse481-readmission-audit.git
@@ -60,13 +61,14 @@ python -m src.reweighing   # step 5b: reweighing, model refitted with weights
                            #         -> data/test_predictions_reweighed.csv
 python -m src.mitigation   # step 5a: group-specific thresholds (ThresholdOptimizer, capacity-fixed 20%)
                            #         -> data/test_predictions_threshold.csv
+python -m src.explain      # step 6a: SHAP explanations, deletion test, permutation importance
 ```
 
 Steps 3–4 read the saved predictions, so the model is not refitted and the test set is not scored again.
 
 ### Notebooks
 
-Each notebook calls the functions in `src/` and explains the outputs. Start Jupyter inside `notebooks/`. Every notebook begins with a setup cell that also works in Google Colab (it clones the `main` branch and installs the requirements). Run `python -m src.model` (or notebook 02) before notebooks 03–05.
+Each notebook calls the functions in `src/` and explains the outputs. Start Jupyter inside `notebooks/`. Every notebook begins with a setup cell that also works in Google Colab (it clones the `main` branch and installs the requirements). Run `python -m src.model` (or notebook 02) before notebooks 03–07.
 
 | Notebook | Content |
 |---|---|
@@ -76,6 +78,7 @@ Each notebook calls the functions in `src/` and explains the outputs. Start Jupy
 | [`04_ci_intersectional.ipynb`](notebooks/04_ci_intersectional.ipynb) | Step 4a–4b: confidence intervals, pooled small race groups, race × gender and race × age band |
 | [`05_first_only.ipynb`](notebooks/05_first_only.ipynb) | Step 4c: keeping only each patient's first encounter |
 | [`06_mitigation.ipynb`](notebooks/06_mitigation.ipynb) | Step 5: group-specific thresholds (5a) and reweighing (5b), all versions side by side |
+| [`07_explanations.ipynb`](notebooks/07_explanations.ipynb) | Step 6a: global and local SHAP explanations, faithfulness checks |
 | [`progress_check.ipynb`](notebooks/progress_check.ipynb) | Progress check submission (29 November 2026): steps 1–3 end to end |
 
 ## Repository structure
@@ -90,6 +93,7 @@ src/
   first_only.py   first-encounter-only variant and the three-way comparison
   mitigation.py   group-specific thresholds (ThresholdOptimizer, capacity-fixed 20%)
   reweighing.py   reweighing (Kamiran & Calders) and the before/after comparison
+  explain.py      SHAP explanations, deletion test, permutation importance
 notebooks/        one thin notebook per step (see above)
 figures/          figures saved by the notebooks
 docs/
@@ -117,7 +121,7 @@ Full reasons in [`history.md`](history.md).
 | Confidence intervals, intersectional view, first-encounter comparison | done |
 | Datasheet, EU AI Act analysis and impact assessment | draft |
 | Mitigation (reweighing; group-specific thresholds) | done (trade-off discussion in the report) |
-| SHAP explanations and faithfulness check | in progress |
+| SHAP explanations and faithfulness check | done |
 | Membership-inference test | in progress |
 | KVKK points, stakeholder–harm matrix | in progress |
 | Final report | 8 January 2027 |
